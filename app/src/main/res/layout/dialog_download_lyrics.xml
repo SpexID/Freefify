@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@color/spotify_dark_gray"
+    android:padding="16dp">
+
+    <!-- Judul -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Cari Lirik"
+        android:textColor="@color/spotify_white"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:paddingBottom="8dp"/>
+
+    <TextView
+        android:id="@+id/tvTargetSong"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/spotify_light_gray"
+        android:textSize="12sp"
+        android:paddingBottom="12dp"/>
+
+    <!-- Kolom pencarian -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_search_bar"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:src="@drawable/ic_search"
+            android:contentDescription="Cari"/>
+
+        <EditText
+            android:id="@+id/etSearchQuery"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:background="@null"
+            android:hint="Cari lagu / penyanyi..."
+            android:textColorHint="@color/spotify_light_gray"
+            android:textColor="@color/spotify_white"
+            android:textSize="14sp"
+            android:singleLine="true"
+            android:inputType="text"/>
+
+        <ImageButton
+            android:id="@+id/btnSearch"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_search"
+            android:contentDescription="Cari"
+            android:padding="6dp"/>
+    </LinearLayout>
+
+    <!-- Progress -->
+    <ProgressBar
+        android:id="@+id/progressSearch"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginTop="12dp"
+        android:visibility="gone"/>
+
+    <!-- Hasil pencarian -->
+    <ScrollView
+        android:id="@+id/svResults"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxHeight="280dp"
+        android:layout_marginTop="12dp">
+
+        <LinearLayout
+            android:id="@+id/llResults"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"/>
+    </ScrollView>
+
+    <TextView
+        android:id="@+id/tvNoResults"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Tidak ada hasil. Coba ubah kata kunci."
+        android:textColor="@color/spotify_light_gray"
+        android:textSize="13sp"
+        android:gravity="center"
+        android:paddingVertical="16dp"
+        android:visibility="gone"/>
+
+    <!-- Tombol paste manual -->
+    <Button
+        android:id="@+id/btnPasteManual"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="📋 Tempel Lirik Manual"
+        android:backgroundTint="@color/spotify_green"
+        android:textColor="@color/spotify_black"/>
+
+    <!-- Tombol kelola (hanya muncul kalau lirik sudah ada) -->
+    <LinearLayout
+        android:id="@+id/llManageButtons"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="8dp"
+        android:visibility="gone">
+
+        <Button
+            android:id="@+id/btnEditLyrics"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="✏️ Edit"
+            android:backgroundTint="@color/spotify_dark_gray"
+            android:textColor="@color/spotify_white"/>
+
+        <Button
+            android:id="@+id/btnDeleteLyrics"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:text="🗑️ Hapus"
+            android:backgroundTint="#B00020"
+            android:textColor="@color/spotify_white"/>
+    </LinearLayout>
+
+    <!-- Status lirik saat ini -->
+    <TextView
+        android:id="@+id/tvLyricsStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/spotify_green"
+        android:textSize="12sp"
+        android:gravity="center"
+        android:paddingTop="8dp"
+        android:visibility="gone"/>
+</LinearLayout>
