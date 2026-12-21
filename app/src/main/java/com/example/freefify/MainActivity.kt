@@ -1,19 +1,26 @@
 package com.example.freefify
 
+import android.Manifest
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.util.Log
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Menu
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -22,12 +29,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,9 +59,15 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
     private lateinit var btnPlayPause: ImageButton
     private lateinit var btnShuffle: ImageButton
 
+    // ✅ FITUR LIRIK MELAYANG
+    private var pendingOverlayStart = false
+
     private var isUserSeeking = false
-    private val uiScope = CoroutineScope(Dispatchers.Main)
     private val idGen = AtomicLong(1L)
+
+    private companion object {
+        const val MAX_LYRIC_RESULTS = 10 // jumlah maksimal hasil pencarian lirik yang ditampilkan
+    }
 
     private val audioExtensions = setOf(
         "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus",
@@ -81,14 +95,31 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        // ✅ Minta izin notifikasi (Android 13+)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    1001
+                )
+            }
+        }
+
         // Toolbar + drawer
         val toolbar = findViewById<Toolbar>(R.id.toolbar)
         setSupportActionBar(toolbar)
         val drawer = findViewById<DrawerLayout>(R.id.drawer_layout)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        toolbar.setNavigationOnClickListener {
-            drawer.openDrawer(androidx.core.view.GravityCompat.START)
-        }
+//        // Toolbar + drawer
+//        val toolbar = findViewById<Toolbar>(R.id.toolbar)
+//        setSupportActionBar(toolbar)
+//        val drawer = findViewById<DrawerLayout>(R.id.drawer_layout)
+//        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+//        toolbar.setNavigationOnClickListener {
+//            drawer.openDrawer(androidx.core.view.GravityCompat.START)
+//        }
 
         // Tombol pilih folder
         findViewById<ImageButton>(R.id.btnPickFolder).setOnClickListener {
@@ -109,6 +140,14 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
         btnShuffle = findViewById(R.id.btnShuffle)
 
         setupMiniPlayerControls()
+
+        // ✅ FITUR LIRIK MELAYANG — tombol toggle
+        val btnFloating = findViewById<ImageButton>(R.id.btnFloatingLyrics)
+        btnFloating.setOnClickListener { toggleFloatingLyrics() }       // tap: nyala / mati
+        btnFloating.setOnLongClickListener {                            // tahan: pengaturan
+            showLyricsSettingsDialog()
+            true
+        }
 
         // Adapter
         adapter = SongAdapter(
@@ -166,6 +205,9 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
         QueueManager.addListener(queueListener)
         PlayerManager.addListener(this)
 
+        // Kalau sudah ada lagu aktif, pastikan notifikasi media hidup
+        if (PlayerManager.currentSong() != null) ensureMusicService()
+
         // Auto load folder terakhir
         val lastUri = getSharedPreferences("freefify", MODE_PRIVATE)
             .getString("last_folder_uri", null)
@@ -176,6 +218,15 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
         super.onDestroy()
         QueueManager.removeListener(queueListener)
         PlayerManager.removeListener(this)
+    }
+
+    // ✅ FITUR LIRIK MELAYANG — cek ulang izin saat kembali dari Settings
+    override fun onResume() {
+        super.onResume()
+        if (pendingOverlayStart && Settings.canDrawOverlays(this)) {
+            pendingOverlayStart = false
+            startFloatingLyricsService()
+        }
     }
 
     // =====================================================================
@@ -191,7 +242,8 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
             openLyricsForCurrentSong()
         }
 
-        updateModeIcon(PlayerManager.mode)
+        // Set ikon awal tanpa Toast
+        updateModeIcon(PlayerManager.mode, showToast = false)
 
         seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -212,23 +264,143 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
     }
 
     // =====================================================================
+    //  ✅ FITUR LIRIK MELAYANG
+    // =====================================================================
+
+    /** Tap: nyalakan / matikan lirik melayang. Tahan tombol: buka pengaturan. */
+    private fun toggleFloatingLyrics() {
+        val enabled = getSharedPreferences(FloatingLyricsService.PREFS, MODE_PRIVATE)
+            .getBoolean(FloatingLyricsService.KEY_OVERLAY_ENABLED, false)
+        if (enabled) {
+            setOverlayEnabled(false)
+            Toast.makeText(this, "⏹️ Lirik melayang dimatikan", Toast.LENGTH_SHORT).show()
+        } else {
+            checkOverlayPermissionAndStart()
+        }
+    }
+
+    /** Cek izin overlay, minta kalau belum ada, lalu nyalakan overlay */
+    private fun checkOverlayPermissionAndStart() {
+        if (Settings.canDrawOverlays(this)) {
+            startFloatingLyricsService()
+        } else {
+            pendingOverlayStart = true
+            Toast.makeText(
+                this,
+                "Aktifkan izin 'Tampil di atas aplikasi lain' untuk Freefify",
+                Toast.LENGTH_LONG
+            ).show()
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        }
+    }
+
+    /** Nyalakan overlay lirik (service notifikasi media tetap berjalan terpisah) */
+    private fun startFloatingLyricsService() {
+        setOverlayEnabled(true)
+        Toast.makeText(
+            this,
+            "🎤 Lirik melayang aktif (tahan tombol untuk pengaturan)",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun setOverlayEnabled(enabled: Boolean) {
+        getSharedPreferences(FloatingLyricsService.PREFS, MODE_PRIVATE)
+            .edit().putBoolean(FloatingLyricsService.KEY_OVERLAY_ENABLED, enabled).apply()
+        if (enabled) ensureMusicService()
+        FloatingLyricsService.instance?.refreshOverlay()
+    }
+
+    /**
+     * Pastikan FloatingLyricsService (notifikasi media) hidup.
+     * Dipanggil saat lagu mulai diputar, tidak tergantung tombol lirik.
+     */
+    private fun ensureMusicService() {
+        if (FloatingLyricsService.instance != null) return
+        try {
+            ContextCompat.startForegroundService(
+                this, Intent(this, FloatingLyricsService::class.java)
+            )
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Gagal menjalankan service", e)
+        }
+    }
+
+    /**
+     * Pengaturan lirik melayang:
+     *  1. Posisi lirik (atas / kiri / kanan / bawah)
+     *  2. Unduh lirik otomatis (hidup / mati)
+     *  3. Romanisasi lirik non-Latin (hidup / mati)
+     * Setiap perubahan langsung berlaku dan tersimpan.
+     */
+    private fun showLyricsSettingsDialog() {
+        val view = layoutInflater.inflate(R.layout.dialog_lyrics_settings, null)
+        val prefs = getSharedPreferences(FloatingLyricsService.PREFS, MODE_PRIVATE)
+
+        val rgPosition = view.findViewById<RadioGroup>(R.id.rgPosition)
+        val rgAuto = view.findViewById<RadioGroup>(R.id.rgAutoDownload)
+
+        val positions = mapOf(
+            R.id.rbPosTop to "top",
+            R.id.rbPosLeft to "left",
+            R.id.rbPosRight to "right",
+            R.id.rbPosBottom to "bottom"
+        )
+
+        // Nilai awal
+        val currentPos = prefs.getString(FloatingLyricsService.KEY_LYRICS_POSITION, "bottom")
+        rgPosition.check(
+            positions.entries.firstOrNull { it.value == currentPos }?.key ?: R.id.rbPosBottom
+        )
+        rgAuto.check(
+            if (prefs.getBoolean(FloatingLyricsService.KEY_AUTO_DOWNLOAD, true)) R.id.rbAutoOn
+            else R.id.rbAutoOff
+        )
+
+        // Simpan & terapkan saat berubah
+        rgPosition.setOnCheckedChangeListener { _, checkedId ->
+            val pos = positions[checkedId] ?: return@setOnCheckedChangeListener
+            prefs.edit().putString(FloatingLyricsService.KEY_LYRICS_POSITION, pos).apply()
+            FloatingLyricsService.instance?.refreshOverlay()
+        }
+        rgAuto.setOnCheckedChangeListener { _, checkedId ->
+            prefs.edit()
+                .putBoolean(FloatingLyricsService.KEY_AUTO_DOWNLOAD, checkedId == R.id.rbAutoOn)
+                .apply()
+        }
+
+        // Romanisasi lirik (default: mati)
+        val rgRomanize = view.findViewById<RadioGroup>(R.id.rgRomanize)
+        rgRomanize.check(
+            if (prefs.getBoolean(FloatingLyricsService.KEY_ROMANIZE, false)) R.id.rbRomanOn
+            else R.id.rbRomanOff
+        )
+        rgRomanize.setOnCheckedChangeListener { _, checkedId ->
+            prefs.edit()
+                .putBoolean(FloatingLyricsService.KEY_ROMANIZE, checkedId == R.id.rbRomanOn)
+                .apply()
+            FloatingLyricsService.instance?.redrawLyrics() // baris yang tampil langsung ikut berubah
+        }
+
+        AlertDialog.Builder(this)
+            .setView(view)
+            .setPositiveButton("Tutup", null)
+            .show()
+    }
+
+    // =====================================================================
     //  LIRIK — Dialog terpadu (cari / edit / hapus / paste manual)
     // =====================================================================
 
-    /**
-     * Dipanggil saat user klik tombol lirik di item lagu.
-     * Selalu membuka dialog yang sama (showLyricsManagerDialog).
-     */
     private fun downloadLyrics(pos: Int) {
         val song = adapter.currentList().getOrNull(pos) ?: return
         showLyricsManagerDialog(song, pos)
     }
 
-    /**
-     * Dialog terpadu:
-     * - Belum punya lirik: kolom pencarian + paste manual
-     * - Sudah punya lirik: kolom pencarian + paste manual + Edit + Hapus + status
-     */
     private fun showLyricsManagerDialog(song: Song, pos: Int) {
         val dialogView = layoutInflater.inflate(R.layout.dialog_download_lyrics, null)
         val etQuery = dialogView.findViewById<EditText>(R.id.etSearchQuery)
@@ -251,7 +423,6 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
         etQuery.setSelection(initialQuery.length)
         tvTargetSong.text = "Untuk: ${song.title} — ${song.artist}"
 
-        // Kalau sudah punya lirik → tampilkan tombol kelola
         if (hasLyrics) {
             llManageButtons.visibility = View.VISIBLE
             tvLyricsStatus.visibility = View.VISIBLE
@@ -288,7 +459,8 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
                 }
 
                 svResults.visibility = View.VISIBLE
-                results.forEach { item ->
+                // Batasi jumlah hasil yang ditampilkan supaya daftar tidak terlalu panjang
+                results.take(MAX_LYRIC_RESULTS).forEach { item ->
                     val row = layoutInflater.inflate(R.layout.item_search_result, llResults, false)
                     row.findViewById<TextView>(R.id.tvResultTitle).text =
                         item.trackName ?: "(tanpa judul)"
@@ -317,6 +489,16 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
                     }
                     llResults.addView(row)
                 }
+
+                // Batasi tinggi daftar: kalau lebih tinggi dari batas, daftar di-scroll
+                // di dalam kotaknya sendiri, jadi tombol di bawah tidak terdorong keluar layar.
+                val maxHeightPx = (260 * resources.displayMetrics.density).toInt()
+                svResults.post {
+                    val lp = svResults.layoutParams
+                    lp.height = if (llResults.height > maxHeightPx) maxHeightPx
+                    else ViewGroup.LayoutParams.WRAP_CONTENT
+                    svResults.layoutParams = lp
+                }
             }
         }
 
@@ -326,19 +508,16 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
             true
         }
 
-        // Paste manual — kalau sudah ada lirik, dialog kosong (ganti baru)
         btnPasteManual.setOnClickListener {
             dialog.dismiss()
             showPasteManualDialog(song, pos, isEdit = false)
         }
 
-        // Edit (hanya muncul kalau lirik sudah ada)
         btnEditLyrics.setOnClickListener {
             dialog.dismiss()
             showPasteManualDialog(song, pos, isEdit = true)
         }
 
-        // Hapus (hanya muncul kalau lirik sudah ada)
         btnDeleteLyrics.setOnClickListener {
             AlertDialog.Builder(this@MainActivity)
                 .setTitle("Hapus Lirik?")
@@ -357,14 +536,12 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
         dialog.show()
     }
 
-    /** Dialog tempel / edit lirik manual */
     private fun showPasteManualDialog(song: Song, pos: Int, isEdit: Boolean = false) {
         val dialogView = layoutInflater.inflate(R.layout.dialog_paste_lyrics, null)
         val etInput = dialogView.findViewById<EditText>(R.id.etLyricsInput)
         val btnPaste = dialogView.findViewById<android.widget.Button>(R.id.btnPasteFromClipboard)
         val btnSave = dialogView.findViewById<android.widget.Button>(R.id.btnSaveManual)
 
-        // Kalau edit → pre-fill dengan lirik yang ada
         if (isEdit) {
             val existing = LyricsManager.getLyricsSync(this, song)
             if (existing != null) {
@@ -406,7 +583,6 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
         dialog.show()
     }
 
-    /** Buka bottom sheet lirik untuk lagu yang sedang diputar */
     private fun openLyricsForCurrentSong() {
         val song = PlayerManager.currentSong()
         if (song == null) {
@@ -455,6 +631,7 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
                 miniPlayer.visibility = View.VISIBLE
                 tvMiniTitle.text = song.title
                 tvMiniArtist.text = song.artist
+                ensureMusicService() // notifikasi media muncul begitu lagu diputar
             }
         }
     }
@@ -477,10 +654,10 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
     }
 
     override fun onModeChanged(mode: PlayerManager.PlayMode) {
-        runOnUiThread { updateModeIcon(mode) }
+        runOnUiThread { updateModeIcon(mode, showToast = true) }
     }
 
-    private fun updateModeIcon(mode: PlayerManager.PlayMode) {
+    private fun updateModeIcon(mode: PlayerManager.PlayMode, showToast: Boolean = true) {
         val (icon, hint) = when (mode) {
             PlayerManager.PlayMode.LINEAR   -> R.drawable.ic_play       to "Linear"
             PlayerManager.PlayMode.LOOP_ALL -> R.drawable.ic_repeat     to "Loop All"
@@ -488,7 +665,9 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
             PlayerManager.PlayMode.SHUFFLE  -> R.drawable.ic_shuffle    to "Shuffle"
         }
         btnShuffle.setImageResource(icon)
-        Toast.makeText(this, "Mode: $hint", Toast.LENGTH_SHORT).show()
+        if (showToast) {
+            Toast.makeText(this, "Mode: $hint", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun formatTime(ms: Int): String {
@@ -516,7 +695,7 @@ class MainActivity : AppCompatActivity(), PlayerManager.Listener {
         }
         Toast.makeText(this, "Memindai folder…", Toast.LENGTH_SHORT).show()
 
-        uiScope.launch {
+        lifecycleScope.launch {
             val found = withContext(Dispatchers.IO) { walk(root) }
             allSongs.clear()
             allSongs.addAll(found)

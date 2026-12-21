@@ -62,10 +62,15 @@ dependencies {
     implementation(libs.androidx.navigation.ui.ktx)
     implementation(libs.androidx.recyclerview)
     implementation(libs.material)
-
-    // DocumentFile — untuk scan folder via SAF
     implementation("androidx.documentfile:documentfile:1.0.1")
-
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    // notif media player
+    val media3Version = "1.3.1"
+    implementation("androidx.media3:media3-session:$media3Version")
+    implementation("androidx.media3:media3-ui:$media3Version")
+    implementation("androidx.media3:media3-session:$media3Version")
+    implementation("androidx.media3:media3-ui:$media3Version")
+    implementation("androidx.media3:media3-common:$media3Version")
     // Coroutines — untuk scan di background thread
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 

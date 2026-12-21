@@ -71,15 +71,22 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:layout_marginTop="12dp"
-        android:visibility="gone"/>
+        android:visibility="gone" />
 
-    <!-- Hasil pencarian -->
+    <!--
+        Hasil pencarian.
+        Catatan: ScrollView TIDAK mengenal android:maxHeight (atribut itu diabaikan),
+        jadi batas tingginya diatur lewat kode di MainActivity (performSearch).
+        Daftar yang lebih tinggi dari batas akan di-scroll di dalam kotak ini.
+    -->
     <ScrollView
         android:id="@+id/svResults"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:maxHeight="280dp"
-        android:layout_marginTop="12dp">
+        android:layout_marginTop="12dp"
+        android:scrollbars="vertical"
+        android:fadeScrollbars="false"
+        android:overScrollMode="ifContentScrolls">
 
         <LinearLayout
             android:id="@+id/llResults"
@@ -92,12 +99,12 @@
         android:id="@+id/tvNoResults"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center"
+        android:paddingVertical="16dp"
         android:text="Tidak ada hasil. Coba ubah kata kunci."
         android:textColor="@color/spotify_light_gray"
         android:textSize="13sp"
-        android:gravity="center"
-        android:paddingVertical="16dp"
-        android:visibility="gone"/>
+        android:visibility="gone" />
 
     <!-- Tombol paste manual -->
     <Button
@@ -114,8 +121,8 @@
         android:id="@+id/llManageButtons"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
         android:layout_marginTop="8dp"
+        android:orientation="horizontal"
         android:visibility="gone">
 
         <Button
@@ -123,19 +130,19 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="✏️ Edit"
             android:backgroundTint="@color/spotify_dark_gray"
-            android:textColor="@color/spotify_white"/>
+            android:text="✏️ Edit"
+            android:textColor="@color/spotify_white" />
 
         <Button
             android:id="@+id/btnDeleteLyrics"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:layout_marginStart="8dp"
-            android:text="🗑️ Hapus"
+            android:layout_weight="1"
             android:backgroundTint="#B00020"
-            android:textColor="@color/spotify_white"/>
+            android:text="🗑️ Hapus"
+            android:textColor="@color/spotify_white" />
     </LinearLayout>
 
     <!-- Status lirik saat ini -->
@@ -143,9 +150,9 @@
         android:id="@+id/tvLyricsStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/spotify_green"
-        android:textSize="12sp"
         android:gravity="center"
         android:paddingTop="8dp"
-        android:visibility="gone"/>
+        android:textColor="@color/spotify_green"
+        android:textSize="12sp"
+        android:visibility="gone" />
 </LinearLayout>

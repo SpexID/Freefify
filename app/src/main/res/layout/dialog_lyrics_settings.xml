@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Root berupa ScrollView: kalau opsinya lebih tinggi dari layar, dialog bisa di-scroll. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/spotify_dark_gray"
+    android:fadeScrollbars="false"
+    android:overScrollMode="ifContentScrolls"
+    android:scrollbars="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <!-- Judul -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Pengaturan Lirik Melayang"
+            android:textColor="@color/spotify_white"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <!-- ===== Setting 1: posisi ===== -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Posisi lirik"
+            android:textColor="@color/spotify_green"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <RadioGroup
+            android:id="@+id/rgPosition"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="vertical">
+
+            <RadioButton
+                android:id="@+id/rbPosTop"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:buttonTint="@color/spotify_green"
+                android:text="Atas"
+                android:textColor="@color/spotify_white" />
+
+            <RadioButton
+                android:id="@+id/rbPosLeft"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:buttonTint="@color/spotify_green"
+                android:text="Kiri"
+                android:textColor="@color/spotify_white" />
+
+            <RadioButton
+                android:id="@+id/rbPosRight"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:buttonTint="@color/spotify_green"
+                android:text="Kanan"
+                android:textColor="@color/spotify_white" />
+
+            <RadioButton
+                android:id="@+id/rbPosBottom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:buttonTint="@color/spotify_green"
+                android:text="Bawah"
+                android:textColor="@color/spotify_white" />
+        </RadioGroup>
+
+        <!-- ===== Setting 2: unduh otomatis ===== -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Unduh lirik otomatis"
+            android:textColor="@color/spotify_green"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="Saat lagu diputar dan belum punya lirik, coba unduh sekali per putaran lagu."
+            android:textColor="@color/spotify_light_gray"
+            android:textSize="12sp" />
+
+        <RadioGroup
+            android:id="@+id/rgAutoDownload"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="vertical">
+
+            <RadioButton
+                android:id="@+id/rbAutoOn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:buttonTint="@color/spotify_green"
+                android:text="Hidup"
+                android:textColor="@color/spotify_white" />
+
+            <RadioButton
+                android:id="@+id/rbAutoOff"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:buttonTint="@color/spotify_green"
+                android:text="Mati"
+                android:textColor="@color/spotify_white" />
+        </RadioGroup>
+
+        <!-- ===== Setting 3: romanisasi ===== -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Romanisasi lirik"
+            android:textColor="@color/spotify_green"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="Ubah lirik berhuruf non-Latin (Korea, Jepang, China, dll.) menjadi huruf Latin di lirik melayang."
+            android:textColor="@color/spotify_light_gray"
+            android:textSize="12sp" />
+
+        <RadioGroup
+            android:id="@+id/rgRomanize"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="vertical">
+
+            <RadioButton
+                android:id="@+id/rbRomanOn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:buttonTint="@color/spotify_green"
+                android:text="Hidup"
+                android:textColor="@color/spotify_white" />
+
+            <RadioButton
+                android:id="@+id/rbRomanOff"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:buttonTint="@color/spotify_green"
+                android:text="Mati"
+                android:textColor="@color/spotify_white" />
+        </RadioGroup>
+    </LinearLayout>
+</ScrollView>

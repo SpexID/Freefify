@@ -113,10 +113,7 @@ object PlayerManager {
             return
         }
 
-        // 2. Kalau lagu selesai ini berasal dari queue → sudah otomatis terhapus saat pollFirst
-        //    (pollFirst dipanggil waktu memutar queue). Tidak perlu hapus lagi.
-
-        // 3. Cek queue: kalau ada, putar dari queue
+        // 2. Cek queue: kalau ada, putar dari queue
         val nextFromQueue = QueueManager.pollFirst()
         if (nextFromQueue != null) {
             currentSong = nextFromQueue
@@ -125,7 +122,7 @@ object PlayerManager {
             return
         }
 
-        // 4. Queue kosong → lanjut main list
+        // 3. Queue kosong → lanjut main list
         playNextFromMainList(context)
     }
 
@@ -161,6 +158,43 @@ object PlayerManager {
         playCurrent(context)
     }
 
+    /**
+     * Pindah ke lagu SEBELUMNYA di main list, sesuai mode.
+     * Dipanggil oleh previous() jika lagu berjalan ≤ 5 detik.
+     */
+    private fun playPreviousFromMainList(context: Context) {
+        if (mainList.isEmpty()) {
+            mediaPlayer?.seekTo(0)
+            notifyProgress(0, mediaPlayer?.duration ?: 0)
+            return
+        }
+        currentIsFromQueue = false
+
+        val prevSong = when (mode) {
+            PlayMode.SHUFFLE -> {
+                shufflePos--
+                if (shufflePos < 0) {
+                    // Jika sudah di awal antrean shuffle, buat antrean baru dan ambil yang terakhir
+                    rebuildShuffleOrder()
+                    shufflePos = shuffleOrder.size - 1
+                }
+                currentMainIndex = shuffleOrder[shufflePos]
+                mainList[currentMainIndex]
+            }
+            PlayMode.LINEAR, PlayMode.LOOP_ALL -> {
+                currentMainIndex--
+                if (currentMainIndex < 0) {
+                    currentMainIndex = mainList.size - 1
+                }
+                mainList[currentMainIndex]
+            }
+            PlayMode.LOOP_ONE -> mainList[currentMainIndex] // Tidak seharusnya sampai sini
+        }
+
+        currentSong = prevSong
+        playCurrent(context)
+    }
+
     // ==================== KONTROL ====================
 
     fun togglePlayPause(context: Context) {
@@ -183,7 +217,6 @@ object PlayerManager {
      */
     fun next(context: Context) {
         if (mode == PlayMode.LOOP_ONE) {
-            // Manual next keluar dari LOOP_ONE → pindah ke berikutnya (queue dulu)
             val nextFromQueue = QueueManager.pollFirst()
             if (nextFromQueue != null) {
                 currentSong = nextFromQueue
@@ -195,7 +228,6 @@ object PlayerManager {
             return
         }
 
-        // Cek queue dulu
         val nextFromQueue = QueueManager.pollFirst()
         if (nextFromQueue != null) {
             currentSong = nextFromQueue
@@ -204,15 +236,26 @@ object PlayerManager {
             return
         }
 
-        // Queue kosong → main list
         playNextFromMainList(context)
     }
 
-    /** Previous: >5 detik → reset ke 0; ≤5 detik → reset ke 0 juga */
+    /**
+     * Tombol Previous (DIPERBAIKI):
+     *   - Jika posisi > 5 detik → reset ke 0.
+     *   - Jika posisi ≤ 5 detik → pindah ke lagu sebelumnya di Main List.
+     */
     fun previous(context: Context) {
         val mp = mediaPlayer ?: return
-        mp.seekTo(0)
-        notifyProgress(0, mp.duration)
+
+        // Jika lagu sudah berjalan lebih dari 5 detik, reset ke awal
+        if (mp.currentPosition > 5000) {
+            mp.seekTo(0)
+            notifyProgress(0, mp.duration)
+            return
+        }
+
+        // Jika kurang dari 5 detik, pindah ke lagu sebelumnya
+        playPreviousFromMainList(context)
     }
 
     /** Siklus mode: LINEAR → LOOP_ALL → LOOP_ONE → SHUFFLE → LINEAR */
@@ -223,7 +266,6 @@ object PlayerManager {
             PlayMode.LOOP_ONE -> PlayMode.SHUFFLE
             PlayMode.SHUFFLE  -> PlayMode.LINEAR
         }
-        // Kalau pindah ke SHUFFLE, generate urutan baru
         if (mode == PlayMode.SHUFFLE) rebuildShuffleOrder()
         listeners.forEach { it.onModeChanged(mode) }
     }

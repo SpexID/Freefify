@@ -20,8 +20,8 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             android:background="@color/spotify_black"
-            app:titleTextColor="@color/spotify_white"/>
-
+            app:titleTextColor="@color/spotify_white"
+            app:navigationIcon="@null" />
         <!-- Custom title: icon folder + "Lagu Saya" -->
         <LinearLayout
             android:id="@+id/llTitle"
@@ -239,6 +239,16 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_next"
                     android:contentDescription="Berikutnya"
+                    android:scaleType="centerInside"
+                    android:padding="8dp"/>
+
+                <ImageButton
+                    android:id="@+id/btnFloatingLyrics"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_floating_lyrics"
+                    android:contentDescription="Lirik Melayang"
                     android:scaleType="centerInside"
                     android:padding="8dp"/>
 
