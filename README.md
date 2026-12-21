@@ -9,8 +9,7 @@ Music player Android lokal dengan lirik melayang. Putar musik dari folder HP kam
 
 ## 📥 Download
 
-[**⬇️ Download APK terbaru**][(https://github.com/SpexID/Freefify/releases/download/release/Freefify.apk)]
-
+[**⬇️ Download APK terbaru**](https://github.com/...)
 Atau langsung ke [halaman Releases](../../releases) untuk melihat semua versi.
 
 > ⚠️ APK ini untuk **Android 10 (API 29) ke atas**. Butuh izin "Install from unknown sources".
